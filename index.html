@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WIREFRAME — a tribute to Elite (1984)</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;
+ font-family:"Courier New",Consolas,monospace;color:#3f6;user-select:none}
+#scene{position:fixed;inset:0;display:block}
+#crt{position:fixed;inset:0;pointer-events:none;z-index:60;
+ background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px)}
+.overlay{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;
+ justify-content:center;background:rgba(0,8,2,.93);z-index:30;text-align:center}
+h1{font-size:44px;letter-spacing:10px;margin:0 0 4px;text-shadow:0 0 14px #3f6}
+.sub{color:#fb3;margin-bottom:18px}
+table{border-collapse:collapse;font-size:13px;margin:8px auto}
+td,th{border:1px solid #2a5;padding:3px 10px;text-align:left}
+button{background:#031;border:1px solid #3f6;color:#3f6;font-family:inherit;
+ font-size:12px;padding:3px 10px;cursor:pointer}
+button:hover{background:#3f6;color:#001}
+#tabs{margin-bottom:10px}
+#tabs button.on{background:#3f6;color:#001}
+#tabbody{max-height:62vh;overflow:auto;min-width:560px}
+.amber{color:#fb3}
+.blink{animation:bl 1s steps(2) infinite}@keyframes bl{50%{opacity:.15}}
+#hud{position:fixed;inset:0;display:none;pointer-events:none;z-index:10;font-size:12px}
+.panel{position:absolute;border:1px solid #2a5;background:rgba(0,10,3,.55);padding:5px 9px;line-height:1.45}
+#sysinfo{top:10px;left:10px}#stats{top:10px;right:10px;text-align:right}
+#barsL{left:10px;bottom:12px}#barsR{right:10px;bottom:12px}
+.bar{width:150px;height:9px;border:1px solid #2a5;margin:1px 0 5px}
+.bar i{display:block;height:100%;width:100%;background:#3f6}
+.bar i.warn{background:#fb3}.bar i.bad{background:#f44}
+#radarwrap{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);
+ border:1px solid #2a5;background:rgba(0,10,3,.55);padding:3px}
+#msg{position:absolute;left:50%;bottom:140px;transform:translateX(-50%);
+ font-size:15px;color:#3f6;text-shadow:0 0 8px currentColor;white-space:nowrap}
+#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+ font-size:20px;opacity:.8}
+#damage{position:fixed;inset:0;pointer-events:none;z-index:20;opacity:0;
+ transition:opacity .3s;background:radial-gradient(ellipse at center,transparent 50%,rgba(255,40,40,.55))}
+#map .wrap{display:flex;gap:18px;align-items:flex-start}
+#mapinfo{min-width:230px;text-align:left;border:1px solid #2a5;padding:10px;line-height:1.7}
+#mapcv{border:1px solid #2a5;background:rgba(0,8,2,.4)}
+.hint{margin-top:12px;color:#2a5;font-size:12px}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="crt"></div>
+
+<div id="hud">
+ <div class="panel" id="sysinfo"><b id="sysname"></b><br><span id="sysdesc"></span></div>
+ <div class="panel" id="stats"><span id="credits"></span><br><span id="rank"></span></div>
+ <div class="panel" id="barsL">SPEED<div class="bar"><i id="bspd"></i></div>
+  FUEL <span id="fueltxt"></span><div class="bar"><i id="bfuel"></i></div></div>
+ <div class="panel" id="barsR">SHIELD<div class="bar"><i id="bshd"></i></div>
+  ENERGY<div class="bar"><i id="bnrg"></i></div>HULL<div class="bar"><i id="bhull"></i></div></div>
+ <div id="radarwrap"><canvas id="radar" width="240" height="120"></canvas></div>
+ <div id="msg"></div><div id="cross">+</div>
+</div>
+<div id="damage"></div>
+
+<div class="overlay" id="start" style="display:flex">
+ <h1>WIREFRAME</h1>
+ <div class="sub">A TRIBUTE TO ELITE (1984) — FLY · TRADE · FIGHT · RISE</div>
+ <table>
+  <tr><td>W / S</td><td>PITCH DOWN / UP</td><td>SPACE</td><td>FIRE LASER</td></tr>
+  <tr><td>A / D</td><td>ROLL LEFT / RIGHT</td><td>M</td><td>GALAXY MAP</td></tr>
+  <tr><td>Q / E</td><td>YAW LEFT / RIGHT</td><td>J</td><td>HYPERSPACE (IN MAP)</td></tr>
+  <tr><td>SHIFT / X</td><td>THROTTLE UP / DOWN</td><td>C</td><td>DOCKING COMPUTER</td></tr>
+  <tr><td>L</td><td>LAUNCH FROM STATION</td><td>R</td><td>RESTART WHEN DEAD</td></tr>
+ </table>
+ <p>YOU BEGIN DOCKED WITH 100 CR. BUY LOW, SELL HIGH, AVOID ANARCHY SYSTEMS —<br>
+ OR HUNT PIRATES THERE FOR BOUNTY. RATING CLIMBS FROM <b>HARMLESS</b> TO <b class="amber">ELITE</b>.</p>
+ <p>TO DOCK: FLY SLOWLY INTO THE <span class="amber">AMBER SLOT</span> ON THE STATION FACE.</p>
+ <p class="blink">— PRESS ENTER TO BEGIN —</p>
+</div>
+
+<div class="overlay" id="docked">
+ <h1 style="font-size:22px;letter-spacing:4px" id="dockhead"></h1>
+ <div id="tabs">
+  <button data-t="MARKET" onclick="renderTab('MARKET')">MARKET</button>
+  <button data-t="SHIPYARD" onclick="renderTab('SHIPYARD')">SHIPYARD</button>
+  <button data-t="STATUS" onclick="renderTab('STATUS')">STATUS</button>
+  <button onclick="launch()">LAUNCH (L)</button>
+ </div>
+ <div id="tabbody"></div>
+ <div class="hint">L = LAUNCH · M = GALAXY MAP · TIP: AGRI GOODS SELL HIGH IN INDUSTRIAL SYSTEMS, AND VICE VERSA</div>
+</div>
+
+<div class="overlay" id="map">
+ <div class="wrap"><canvas id="mapcv" width="560" height="560"></canvas>
+ <div id="mapinfo"></div></div>
+ <div class="hint">CLICK A SYSTEM · J = JUMP · M / ESC = CLOSE · DASHED RING = FUEL RANGE · AMBER DOTS = DANGEROUS</div>
+</div>
+
+<div class="overlay" id="hyper"><h1 id="hypertxt" class="blink">HYPERSPACE</h1></div>
+
+<div class="overlay" id="over">
+ <h1 class="amber">SHIP DESTROYED</h1>
+ <p id="overstats"></p>
+ <p class="blink">— PRESS R TO RESTART —</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* ============ utilities & data ============ */
+const $=id=>document.getElementById(id);
+const TAU=Math.PI*2;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const r=(a,b)=>a+Math.random()*(b-a);
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+const ECON=["RICH INDUSTRIAL","AVG INDUSTRIAL","POOR INDUSTRIAL","MAINLY INDUSTRIAL","MAINLY AGRICULTURAL","RICH AGRICULTURAL","AVG AGRICULTURAL","POOR AGRICULTURAL"];
+const GOV=["ANARCHY","FEUDAL","MULTI-GOVERNMENT","DICTATORSHIP","COMMUNIST","CONFEDERACY","DEMOCRACY","CORPORATE STATE"];
+const SYL=["LA","VE","TI","ED","OR","QU","AN","TE","IS","RI","ON","XE","GE","ZA","CE","BI","SO","US","ES","AR","MA","IN","DI","RE","AT","EN","BE","RA","LE","NO","VA","UR"];
+const COMM=[
+ {n:"FOOD",b:5.2,s:-0.45},{n:"TEXTILES",b:6.8,s:-0.35},
+ {n:"RADIOACTIVES",b:21,s:0.7},{n:"LIQUOR/WINES",b:26,s:-1.1},
+ {n:"LUXURIES",b:92,s:1.6},{n:"COMPUTERS",b:84,s:4.2},
+ {n:"MACHINERY",b:56,s:2.6},{n:"ALLOYS",b:32,s:1.0},
+ {n:"FURS",b:70,s:-3.6},{n:"MINERALS",b:11.5,s:-0.15}];
+const RANKS=[["HARMLESS",0],["MOSTLY HARMLESS",4],["POOR",10],["AVERAGE",20],["ABOVE AVERAGE",40],["COMPETENT",80],["DANGEROUS",160],["DEADLY",320],["ELITE",640]];
+
+const systems=[];
+(function(){
+ const rng=mulberry32(0xE117E), used=new Set();
+ for(let i=0;i<64;i++){
+  let name="";
+  do{ name="";
+   const n=2+((rng()*2)|0)+(rng()<.25?1:0);
+   for(let k=0;k<n;k++)name+=SYL[(rng()*SYL.length)|0];
+  }while(used.has(name)||name.length>10);
+  used.add(name);
+  const econ=(rng()*8)|0, gov=(rng()*8)|0;
+  systems.push({i,name,
+   x:4+(i%8)*6+(rng()*4.4-2.2), y:4+((i/8)|0)*6+(rng()*4.4-2.2),
+   econ,gov,tech:clamp(Math.round((7-econ)*1.3+gov*.7+rng()*3),1,15),
+   danger:7-gov,market:null});
+ }
+ const h=systems[0]; h.gov=7;h.danger=0;h.econ=4;h.tech=8; // safe home system
+})();
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function genMarket(sys){ sys.market=COMM.map(c=>({
+ price:Math.round(Math.max(1,c.b+c.s*sys.econ+r(-1,1)*c.b*.14)*10)/10,
+ stock:4+(r(0,40)|0)+((c.s<0?sys.econ:7-sys.econ)*4)})); }
+
+const G={mode:"start",mapOpen:false,tab:"MARKET",sys:systems[0],
+ credits:100,fuel:7,fuelMax:7,hull:100,shield:100,shieldMax:100,
+ energy:100,energyMax:100,speed:0,throttle:0,maxSpeed:0.9,
+ cargo:Object.fromEntries(COMM.map(c=>[c.n,0])),cargoMax:20,
+ kills:0,rank:"HARMLESS",
+ eq:{dock:false,beam:false,bay:false,boost:false,cell:false},
+ autopilot:false,apStage:0,lastFire:-9,msgUntil:0,mapSel:-1};
+function rankName(){let n=RANKS[0][0];for(const[a,k]of RANKS)if(G.kills>=k)n=a;return n}
+function cargoUsed(){return Object.values(G.cargo).reduce((a,b)=>a+b,0)}
+/* ============ 3D scene ============ */
+let scene,camera,renderer,clock,starfield,sysGroup,planet,stationGrp,slotAnchor,sun;
+const pirates=[],fx=[];
+const wire=(g,c)=>new THREE.LineSegments(new THREE.EdgesGeometry(g,1),new THREE.LineBasicMaterial({color:c}));
+function init3d(){
+ renderer=new THREE.WebGLRenderer({canvas:$("scene"),antialias:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+ renderer.setSize(innerWidth,innerHeight);
+ scene=new THREE.Scene();
+ scene.fog=new THREE.Fog(0x000000,100,700);
+ camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.05,900);
+ scene.add(camera);
+ const n=900,sp=new Float32Array(n*3);
+ for(let i=0;i<n;i++){
+  let x=r(-1,1),y=r(-1,1),z=r(-1,1);
+  const L=Math.hypot(x,y,z)||1;
+  sp[i*3]=x/L*320;sp[i*3+1]=y/L*320;sp[i*3+2]=z/L*320;}
+ const sg=new THREE.BufferGeometry();
+ sg.setAttribute("position",new THREE.BufferAttribute(sp,3));
+ starfield=new THREE.Points(sg,new THREE.PointsMaterial({color:0xaaffbb,size:1.6,sizeAttenuation:false,fog:false}));
+ scene.add(starfield);
+ clock=new THREE.Clock();
+ addEventListener("resize",()=>{renderer.setSize(innerWidth,innerHeight);
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
+}
+function shipGeo(){
+ const g=new THREE.BufferGeometry();
+ g.setAttribute("position",new THREE.BufferAttribute(new Float32Array(
+  [0,0,1.9, -1.3,0,-1.1, 1.3,0,-1.1, 0,.6,-.8, 0,-.35,-.9]),3));
+ g.setIndex([0,1,3, 0,3,2, 0,4,1, 0,2,4, 1,3,2, 1,2,4]);
+ return g;
+}
+function buildSystem(sys){
+ if(sysGroup)scene.remove(sysGroup);
+ for(const p of pirates)scene.remove(p);
+ pirates.length=0;
+ clearFx();
+ sysGroup=new THREE.Group();
+ planet=wire(new THREE.SphereGeometry(3.2,14,10),0x33ff66);
+ sysGroup.add(planet);
+ sun=wire(new THREE.SphereGeometry(17,12,8),0xffaa33);
+ sun.position.set(r(-1,1),r(-.4,.4),r(-1,1)).normalize().multiplyScalar(180);
+ sysGroup.add(sun);
+ stationGrp=new THREE.Group();
+ const body=wire(new THREE.CylinderGeometry(1.7,1.7,1.3,8),0x33ff66);
+ body.rotation.x=Math.PI/2;
+ stationGrp.add(body);
+ const sq=new THREE.BufferGeometry().setFromPoints([
+  new THREE.Vector3(-.55,-.3,.68),new THREE.Vector3(.55,-.3,.68),
+  new THREE.Vector3(.55,.3,.68),new THREE.Vector3(-.55,.3,.68)]);
+ stationGrp.add(new THREE.LineLoop(sq,new THREE.LineBasicMaterial({color:0xffbb33})));
+ slotAnchor=new THREE.Object3D();
+ slotAnchor.position.set(0,0,.9);
+ stationGrp.add(slotAnchor);
+ stationGrp.position.set(r(-1,1),r(-.5,.5),r(-1,1)).normalize().multiplyScalar(10.5);
+ stationGrp.lookAt(0,0,0);
+ sysGroup.add(stationGrp);
+ scene.add(sysGroup);
+}
+function boom(pos,n,spd){
+ const P=new Float32Array(n*3),vel=[];
+ for(let i=0;i<n;i++){
+  P[i*3]=pos.x;P[i*3+1]=pos.y;P[i*3+2]=pos.z;
+  vel.push(new THREE.Vector3(r(-1,1),r(-1,1),r(-1,1)).normalize().multiplyScalar(r(.3,1)*spd));}
+ const g=new THREE.BufferGeometry();
+ g.setAttribute("position",new THREE.BufferAttribute(P,3));
+ const m=new THREE.PointsMaterial({color:0xffcc66,size:2.6,sizeAttenuation:false,transparent:true,fog:false});
+ const o=new THREE.Points(g,m);
+ scene.add(o);
+ fx.push({o,t:0,life:1.1,upd(dt){
+  const a=g.attributes.position.array;
+  for(let i=0;i<n;i++){a[i*3]+=vel[i].x*dt;a[i*3+1]+=vel[i].y*dt;a[i*3+2]+=vel[i].z*dt;}
+  g.attributes.position.needsUpdate=true;
+  m.opacity=1-this.t/this.life;}});
+}
+function beamFx(a,b,color){
+ const g=new THREE.BufferGeometry().setFromPoints([a,b]);
+ const m=new THREE.LineBasicMaterial({color,transparent:true});
+ const o=new THREE.Line(g,m);
+ scene.add(o);
+ fx.push({o,t:0,life:.09,upd(){m.opacity=1-this.t/this.life}});
+}
+function updateFx(dt){
+ for(let i=fx.length-1;i>=0;i--){
+  const f=fx[i];f.t+=dt;f.upd(dt);
+  if(f.t>=f.life){scene.remove(f.o);fx.splice(i,1)}}}
+function clearFx(){for(const f of fx)scene.remove(f.o);fx.length=0}
+function spawnPirate(){
+ const p=wire(shipGeo(),0xffbb33);
+ p.position.copy(camera.position).add(
+  new THREE.Vector3(r(-1,1),r(-1,1),r(-1,1)).normalize().multiplyScalar(r(38,55)));
+ p.userData={hp:3+(Math.random()<.4?1:0),fireT:r(.5,1.5),speed:r(.5,.78),
+  turn:r(.7,1),evade:0,evDir:null,
+  bounty:Math.round(18+G.sys.danger*8+r(0,30))};
+ scene.add(p);
+ pirates.push(p);
+ msg("HOSTILE DETECTED",1);
+}
+/* ============ input & flight ============ */
+const keys={};
+addEventListener("keydown",e=>{
+ if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code))e.preventDefault();
+ if(e.repeat)return;
+ keys[e.code]=true;
+ onKey(e);});
+addEventListener("keyup",e=>{keys[e.code]=false});
+function onKey(e){
+ const c=e.code;
+ if(G.mode==="start"&&(c==="Enter"||c==="NumpadEnter")){
+  $("start").style.display="none";G.mode="docked";genMarket(G.sys);showDocked("MARKET");return;}
+ if(G.mode==="over"&&c==="KeyR"){location.reload();return;}
+ if(c==="KeyM"&&(G.mode==="fly"||G.mode==="docked")){G.mapOpen?closeMap():openMap();return;}
+ if(c==="Escape"&&G.mapOpen){closeMap();return;}
+ if(c==="KeyJ"&&G.mapOpen){
+  const s=systems[G.mapSel];
+  if(s&&G.mode==="fly"&&s.i!==G.sys.i&&dist(G.sys,s)<=G.fuel+1e-9)jump(s.i);
+  return;}
+ if(c==="KeyL"&&G.mode==="docked"&&!G.mapOpen){launch();return;}
+ if(c==="KeyC"&&G.mode==="fly"&&!G.mapOpen)toggleAP();
+}
+function flight(dt){
+ if(G.autopilot){autopilot(dt);return;}
+ const p=(keys.KeyS||keys.ArrowDown?1:0)-(keys.KeyW||keys.ArrowUp?1:0);
+ const ro=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);
+ const yw=(keys.KeyQ?1:0)-(keys.KeyE?1:0);
+ camera.rotateX(p*1.15*dt);
+ camera.rotateZ(ro*1.9*dt);
+ camera.rotateY(yw*.6*dt);
+ if(keys.ShiftLeft||keys.ShiftRight)G.throttle=clamp(G.throttle+.7*dt,0,1);
+ if(keys.KeyX)G.throttle=clamp(G.throttle-.9*dt,0,1);
+ G.speed+=(G.throttle*G.maxSpeed-G.speed)*Math.min(1,dt*2.5);
+ camera.translateZ(-G.speed*dt);
+ if(keys.Space)fireLaser();
+}
+function slotInfo(){
+ const p=new THREE.Vector3();
+ slotAnchor.getWorldPosition(p);
+ const n=new THREE.Vector3(0,0,1).applyQuaternion(stationGrp.quaternion);
+ return{p,n};
+}
+function checkSpace(){
+ if(G.mode!=="fly"||G.autopilot)return;
+ const pd=camera.position.length();
+ if(pd<3.8){
+  damagePlayer(18+G.speed*30);
+  camera.position.setLength(4.3);G.speed=.05;G.throttle=.06;
+  msg("TERRAIN ALERT — PULL UP",1);}
+ const sd=camera.position.distanceTo(stationGrp.position);
+ if(sd<2.8){
+  const{p,n}=slotInfo();
+  const fwd=camera.getWorldDirection(new THREE.Vector3());
+  if(camera.position.distanceTo(p)<1.25&&G.speed<.2&&fwd.dot(n)<-.8){dock();return;}
+  if(sd<2.05){
+   damagePlayer(10+G.speed*40);
+   const out=camera.position.clone().sub(stationGrp.position).setLength(2.9);
+   camera.position.copy(stationGrp.position).add(out);
+   G.speed=.04;G.throttle=0;
+   msg("STATION COLLISION",1);}}
+}
+function toggleAP(){
+ if(!G.eq.dock){msg("NO DOCKING COMPUTER — BUY AT SHIPYARD",1);return;}
+ if(G.autopilot){G.autopilot=false;msg("AUTODOCK DISENGAGED");return;}
+ if(camera.position.distanceTo(stationGrp.position)>30){msg("TOO FAR FROM STATION",1);return;}
+ G.autopilot=true;G.apStage=0;
+ msg("AUTODOCK ENGAGED");
+}
+function autopilot(dt){
+ const{p,n}=slotInfo();
+ const target=G.apStage===0?p.clone().add(n.clone().multiplyScalar(7)):p;
+ const to=target.clone().sub(camera.position),d=to.length();
+ if(d>1e-4){
+  const m=new THREE.Matrix4().lookAt(camera.position,target,camera.up);
+  camera.quaternion.rotateTowards(new THREE.Quaternion().setFromRotationMatrix(m),1.3*dt);
+ }
+ G.speed=Math.min(.4,d*.3+.05);
+ G.throttle=G.speed/G.maxSpeed;
+ camera.position.add(to.setLength(Math.min(d,G.speed*dt)));
+ if(G.apStage===0&&d<.7)G.apStage=1;
+ else if(G.apStage===1&&d<.45)dock();
+}
+function dock(){
+ G.mode="docked";G.autopilot=false;G.speed=0;G.throttle=0;
+ for(const p of pirates)scene.remove(p);
+ pirates.length=0;
+ clearFx();
+ genMarket(G.sys);
+ hud(false);
+ showDocked("MARKET");
+}
+function launch(){
+ $("docked").style.display="none";
+ closeMap();
+ G.mode="fly";
+ hud(true);
+ const{p,n}=slotInfo();
+ camera.position.copy(p).add(n.clone().multiplyScalar(2.2));
+ const m=new THREE.Matrix4().lookAt(camera.position,camera.position.clone().add(n),new THREE.Vector3(0,1,0));
+ camera.quaternion.setFromRotationMatrix(m);
+ G.speed=.15;G.throttle=.25;
+ msg("LAUNCHED — CLEAR OF STATION");
+}
+function jump(idx){
+ const t=systems[idx],d=dist(G.sys,t);
+ closeMap();
+ G.autopilot=false;
+ G.mode="hyper";
+ $("hypertxt").textContent="HYPERSPACE → "+t.name;
+ $("hyper").style.display="flex";
+ hud(false);
+ setTimeout(()=>{
+  G.fuel=Math.max(0,Math.round((G.fuel-d)*10)/10);
+  G.sys=t;G.mapSel=t.i;
+  buildSystem(t);
+  camera.position.set(r(-1,1),r(-.4,.4),r(-1,1)).normalize().multiplyScalar(26);
+  camera.lookAt(0,0,0);
+  G.speed=.3;G.throttle=.35;
+  $("hyper").style.display="none";
+  G.mode="fly";hud(true);
+  msg("ARRIVED AT "+t.name+(t.danger>=5?" — "+GOV[t.gov]+", STAY SHARP":""),t.danger>=5);
+ },1300);
+}
+/* ============ combat ============ */
+function fireLaser(){
+ const now=clock.elapsedTime,rate=G.eq.beam?.16:.42,cost=G.eq.beam?1.5:3;
+ if(now-G.lastFire<rate)return;
+ if(G.energy<cost){
+  if(now-G.lastFire>.5){G.lastFire=now;msg("ENERGY LOW",1);}
+  return;}
+ G.lastFire=now;G.energy-=cost;
+ const fwd=camera.getWorldDirection(new THREE.Vector3());
+ const a=camera.position.clone().add(fwd.clone().multiplyScalar(.6))
+  .add(new THREE.Vector3(0,-.18,0).applyQuaternion(camera.quaternion));
+ let end=camera.position.clone().add(fwd.clone().multiplyScalar(18)),hitP=null,bd=1e9;
+ for(const p of pirates){
+  const to=p.position.clone().sub(camera.position),d=to.length();
+  if(d>17)continue;
+  if(fwd.angleTo(to)<Math.atan2(1.4,d)&&d<bd){bd=d;hitP=p;}
+ }
+ if(hitP){end=hitP.position.clone();hitPirate(hitP);}
+ beamFx(a,end,0x66ff88);
+}
+function hitPirate(p){
+ p.userData.hp--;
+ boom(p.position,8,1.6);
+ if(p.userData.hp>0)return;
+ boom(p.position,44,3.2);
+ scene.remove(p);
+ pirates.splice(pirates.indexOf(p),1);
+ G.credits+=p.userData.bounty;
+ G.kills++;
+ msg("TARGET DESTROYED — BOUNTY "+p.userData.bounty+" CR");
+ const nr=rankName();
+ if(nr!==G.rank){G.rank=nr;setTimeout(()=>msg("RIGHT ON, COMMANDER — RATING: "+nr,1),1600);}
+}
+function damagePlayer(d){
+ if(G.mode!=="fly")return;
+ const s=G.shield-d;
+ if(s<0){G.hull=clamp(G.hull+s,0,100);G.shield=0;}
+ else G.shield=s;
+ const o=$("damage");
+ o.style.opacity=.85;
+ setTimeout(()=>o.style.opacity=0,160);
+ if(G.hull<=0)die();
+}
+function updatePirates(dt){
+ const cap=G.sys.danger>=5?3:G.sys.danger>=2?2:1;
+ if(pirates.length<cap&&Math.random()<(0.25+G.sys.danger)*0.011*dt)spawnPirate();
+ for(const p of pirates){
+  const u=p.userData;
+  const toP=camera.position.clone().sub(p.position),d=toP.length();
+  u.evade-=dt;
+  if(d<3.6&&u.evade<=0){
+   u.evade=1.4;
+   u.evDir=new THREE.Vector3(r(-1,1),r(-1,1),r(-1,1)).normalize();}
+  if(d>.6){
+   const tgt=u.evade>0?p.position.clone().add(u.evDir.clone().multiplyScalar(25)):camera.position;
+   const m=new THREE.Matrix4().lookAt(tgt,p.position,p.up);
+   p.quaternion.rotateTowards(new THREE.Quaternion().setFromRotationMatrix(m),u.turn*dt);
+  }
+  p.translateZ(u.speed*dt);
+  u.fireT-=dt;
+  if(u.fireT<=0&&u.evade<=0&&d<12){
+   const f=new THREE.Vector3(0,0,1).applyQuaternion(p.quaternion);
+   if(f.angleTo(toP)<.17){
+    u.fireT=1.1+r(0,.6);
+    beamFx(p.position.clone().add(f.clone().multiplyScalar(1.9)),
+     camera.position.clone().add(new THREE.Vector3(r(-.5,.5),r(-.5,.5),r(-.5,.5))),0xff5544);
+    if(Math.random()<.85-d*.045)damagePlayer(r(7,13));
+   }else u.fireT=.12;
+  }
+ }
+}
+function regen(dt){
+ G.energy=clamp(G.energy+(G.eq.cell?7:5)*dt,0,G.energyMax);
+ if(G.shield<G.shieldMax&&G.energy>6){
+  const add=Math.min(4*dt,G.shieldMax-G.shield);
+  G.shield+=add;
+  G.energy-=add*.8;}
+}
+function die(){
+ G.mode="over";
+ const f=camera.getWorldDirection(new THREE.Vector3());
+ boom(camera.position.clone().add(f.multiplyScalar(2.5)),60,2.4);
+ hud(false);
+ $("overstats").innerHTML="FINAL RATING: <b class='amber'>"+G.rank+"</b> · KILLS: "+G.kills+
+  " · CREDITS: "+Math.floor(G.credits)+" CR · SYSTEM: "+G.sys.name;
+ $("over").style.display="flex";
+}
+/* ============ HUD, radar, map, station UI ============ */
+function hud(on){$("hud").style.display=on?"block":"none"}
+function msg(t,warn){
+ const m=$("msg");
+ m.textContent=t;
+ m.style.color=warn?"#fb3":"#3f6";
+ G.msgUntil=performance.now()+2800;
+}
+function bar(id,v,max){
+ const el=$(id),f=clamp(v/max,0,1);
+ el.style.width=(f*100)+"%";
+ el.className=f<.25?"bad":f<.5?"warn":"";
+}
+function updateHUD(){
+ $("sysname").textContent=G.sys.name;
+ $("sysdesc").textContent=ECON[G.sys.econ]+" · "+GOV[G.sys.gov]+" · TECH "+G.sys.tech;
+ $("sysdesc").className=G.sys.danger>=5?"amber":"";
+ $("credits").textContent=Math.floor(G.credits)+" CR";
+ $("rank").textContent=G.rank+" · "+G.kills+" KILLS";
+ $("fueltxt").textContent=G.fuel.toFixed(1)+" LY";
+ bar("bspd",G.speed,G.maxSpeed);
+ bar("bfuel",G.fuel,G.fuelMax);
+ bar("bshd",G.shield,G.shieldMax);
+ bar("bnrg",G.energy,G.energyMax);
+ bar("bhull",G.hull,100);
+ if(performance.now()>G.msgUntil)$("msg").textContent="";
+ drawRadar();
+}
+const RAD={rx:106,ry:44,range:30};
+function drawRadar(){
+ const c=$("radar"),x=c.getContext("2d");
+ x.clearRect(0,0,240,120);
+ x.strokeStyle="#2a5";x.lineWidth=1;
+ x.beginPath();x.ellipse(120,60,RAD.rx,RAD.ry,0,0,TAU);x.stroke();
+ x.globalAlpha=.35;
+ x.beginPath();x.moveTo(14,60);x.lineTo(226,60);x.stroke();
+ x.globalAlpha=1;
+ const inv=camera.quaternion.clone().invert();
+ const blip=(v,color,kind,always)=>{
+  const rel=v.clone().sub(camera.position).applyQuaternion(inv);
+  if(rel.length()>RAD.range){if(!always)return;rel.setLength(RAD.range);}
+  const bx=120+rel.x/RAD.range*RAD.rx;
+  const by=60+rel.z/RAD.range*RAD.ry;
+  const tip=by-rel.y/RAD.range*26;
+  x.strokeStyle=x.fillStyle=color;
+  x.beginPath();x.moveTo(bx,by);x.lineTo(bx,tip);x.stroke();
+  if(kind===0){x.beginPath();x.arc(bx,tip,3.4,0,TAU);x.stroke();}
+  else if(kind===1)x.strokeRect(bx-3,tip-3,6,6);
+  else x.fillRect(bx-2.4,tip-2.4,4.8,4.8);
+ };
+ blip(new THREE.Vector3(0,0,0),"#3f6",0,true);
+ blip(stationGrp.position,"#3f6",1,true);
+ for(const p of pirates)blip(p.position,"#fb3",2,false);
+}
+let MK=560/53;
+function openMap(){
+ G.mapOpen=true;
+ $("map").style.display="flex";
+ if(G.mapSel<0)G.mapSel=G.sys.i;
+ drawMap();
+}
+function closeMap(){G.mapOpen=false;$("map").style.display="none"}
+function drawMap(){
+ const c=$("mapcv"),x=c.getContext("2d");
+ MK=c.width/53;
+ x.clearRect(0,0,c.width,c.height);
+ const cs=G.sys;
+ x.strokeStyle="#fb3";x.setLineDash([4,4]);
+ x.beginPath();x.arc(cs.x*MK,cs.y*MK,G.fuel*MK,0,TAU);x.stroke();
+ x.setLineDash([]);
+ for(const s of systems){
+  const px=s.x*MK,py=s.y*MK;
+  x.fillStyle=s.i===cs.i?"#fff":(s.danger>=5?"#fb3":"#3f6");
+  x.beginPath();x.arc(px,py,2.6,0,TAU);x.fill();
+  if(s.i===G.mapSel){x.strokeStyle="#fff";x.beginPath();x.arc(px,py,7,0,TAU);x.stroke();}
+ }
+ x.font="11px monospace";
+ x.fillStyle="#fff";
+ x.fillText(cs.name+" (YOU)",cs.x*MK+10,cs.y*MK+4);
+ const sel=systems[G.mapSel];
+ if(sel&&sel.i!==cs.i){x.fillStyle="#3f6";x.fillText(sel.name,sel.x*MK+10,sel.y*MK+4);}
+ mapInfo(sel);
+}
+function mapInfo(s){
+ if(!s){$("mapinfo").innerHTML="CLICK A SYSTEM";return;}
+ const d=dist(G.sys,s);
+ let act;
+ if(s.i===G.sys.i)act="<span class='amber'>CURRENT SYSTEM</span>";
+ else if(d>G.fuel)act="<span class='amber'>OUT OF FUEL RANGE</span>";
+ else if(G.mode!=="fly")act="<span class='amber'>LAUNCH FIRST, THEN JUMP</span>";
+ else act="<b class='blink'>PRESS J TO JUMP</b>";
+ $("mapinfo").innerHTML="<b style='font-size:15px'>"+s.name+"</b><br>"+
+  ECON[s.econ]+"<br>"+GOV[s.gov]+(s.danger>=5?" <span class='amber'>— DANGEROUS</span>":"")+
+  "<br>TECH LEVEL "+s.tech+"<br>DISTANCE "+d.toFixed(1)+" LY<br><br>"+act;
+}
+function initMapClicks(){
+ $("mapcv").addEventListener("click",e=>{
+  const rc=e.target.getBoundingClientRect();
+  const mx=e.clientX-rc.left,my=e.clientY-rc.top;
+  let best=-1,bd=14;
+  for(const s of systems){
+   const dd=Math.hypot(s.x*MK-mx,s.y*MK-my);
+   if(dd<bd){bd=dd;best=s.i;}}
+  if(best>=0){G.mapSel=best;drawMap();}
+ });
+}
+function showDocked(t){
+ $("docked").style.display="flex";
+ $("dockhead").textContent=G.sys.name+" STATION · "+ECON[G.sys.econ]+" · TECH "+G.sys.tech;
+ renderTab(t);
+}
+function renderTab(t){
+ G.tab=t;
+ document.querySelectorAll("#tabs button[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+ const el=$("tabbody");
+ if(t==="MARKET"){
+  let h="<table><tr><th>COMMODITY</th><th>PRICE</th><th>STOCK</th><th>HOLD</th><th>TRADE</th></tr>";
+  G.sys.market.forEach((m,i)=>{
+   const c=COMM[i];
+   h+="<tr><td>"+c.n+"</td><td>"+m.price.toFixed(1)+"</td><td>"+m.stock+"</td><td>"+G.cargo[c.n]+"</td>"+
+    "<td><button onclick='trade("+i+",1)'>BUY</button> <button onclick='trade("+i+",10)'>+10</button> "+
+    "<button onclick='trade("+i+",-1)'>SELL</button> <button onclick='trade("+i+",-10)'>-10</button></td></tr>";});
+  h+="</table><p>CARGO "+cargoUsed()+" / "+G.cargoMax+" T &nbsp;·&nbsp; CREDITS "+Math.floor(G.credits)+" CR</p>";
+  el.innerHTML=h;
+ }else if(t==="SHIPYARD"){
+  const rows=[["dock","DOCKING COMPUTER","AUTODOCK NEAR STATION (KEY C)",450],
+   ["beam","BEAM LASER","FASTER FIRE, LESS ENERGY PER SHOT",950],
+   ["bay","LARGE CARGO BAY","CAPACITY 20 → 35 T",400],
+   ["boost","SHIELD BOOSTER","SHIELDS 100 → 160",800],
+   ["cell","ENERGY UNIT","ENERGY 100 → 160, FASTER RECHARGE",850]];
+  let h="<table>";
+  for(const[k,n,d,p]of rows)
+   h+="<tr><td>"+n+"</td><td>"+d+"</td><td>"+p+" CR</td><td>"+
+    (G.eq[k]?"<span class='amber'>OWNED</span>":"<button onclick=\"buyEq('"+k+"',"+p+")\">BUY</button>")+"</td></tr>";
+  const fc=Math.ceil((G.fuelMax-G.fuel)*2),rc=Math.ceil((100-G.hull)*.8);
+  h+="<tr><td>FUEL</td><td>"+G.fuel.toFixed(1)+" / 7.0 LY</td><td>"+fc+" CR</td><td>"+
+   (fc>0?"<button onclick='refuel()'>REFUEL</button>":"FULL")+"</td></tr>";
+  h+="<tr><td>HULL</td><td>"+Math.round(G.hull)+"%</td><td>"+rc+" CR</td><td>"+
+   (rc>0?"<button onclick='repair()'>REPAIR</button>":"OK")+"</td></tr></table>";
+  h+="<p>CREDITS "+Math.floor(G.credits)+" CR</p>";
+  el.innerHTML=h;
+ }else{
+  const eqn={dock:"DOCKING COMPUTER",beam:"BEAM LASER",bay:"LARGE CARGO BAY",boost:"SHIELD BOOSTER",cell:"ENERGY UNIT"};
+  const owned=Object.keys(G.eq).filter(k=>G.eq[k]).map(k=>eqn[k]).join(", ")||"NONE (PULSE LASER STANDARD)";
+  el.innerHTML="<table>"+
+   "<tr><td>COMMANDER</td><td>JAMESON</td></tr>"+
+   "<tr><td>RATING</td><td class='amber'>"+G.rank+"</td></tr>"+
+   "<tr><td>CONFIRMED KILLS</td><td>"+G.kills+"</td></tr>"+
+   "<tr><td>CREDITS</td><td>"+Math.floor(G.credits)+" CR</td></tr>"+
+   "<tr><td>HULL</td><td>"+Math.round(G.hull)+"%</td></tr>"+
+   "<tr><td>FUEL</td><td>"+G.fuel.toFixed(1)+" LY</td></tr>"+
+   "<tr><td>EQUIPMENT</td><td>"+owned+"</td></tr></table>";
+ }
+}
+function trade(i,n){
+ const c=COMM[i],m=G.sys.market[i];
+ if(n>0){
+  n=Math.min(n,m.stock,G.cargoMax-cargoUsed(),Math.floor(G.credits/m.price));
+  if(n<=0)return;
+  G.credits-=n*m.price;m.stock-=n;G.cargo[c.n]+=n;
+ }else{
+  n=Math.min(-n,G.cargo[c.n]);
+  if(n<=0)return;
+  G.credits+=n*m.price;m.stock+=n;G.cargo[c.n]-=n;
+ }
+ renderTab("MARKET");
+}
+function buyEq(k,p){
+ if(G.eq[k]||G.credits<p)return;
+ G.credits-=p;G.eq[k]=true;
+ if(k==="bay")G.cargoMax=35;
+ if(k==="boost"){G.shieldMax=160;G.shield=160;}
+ if(k==="cell")G.energyMax=160;
+ renderTab("SHIPYARD");
+}
+function refuel(){
+ const c2=Math.ceil((G.fuelMax-G.fuel)*2);
+ if(c2<=0||G.credits<c2)return;
+ G.credits-=c2;G.fuel=G.fuelMax;
+ renderTab("SHIPYARD");
+}
+function repair(){
+ const c2=Math.ceil((100-G.hull)*.8);
+ if(c2<=0||G.credits<c2)return;
+ G.credits-=c2;G.hull=100;
+ renderTab("SHIPYARD");
+}
+/* ============ main loop ============ */
+function tick(){
+ requestAnimationFrame(tick);
+ const dt=Math.min(clock.getDelta(),.05);
+ if(G.mode==="fly"&&!G.mapOpen){
+  flight(dt);
+  stationGrp.rotateZ(.22*dt);
+  updatePirates(dt);
+  checkSpace();
+  regen(dt);
+  updateFx(dt);
+  updateHUD();
+ }else if(G.mode==="over"){
+  updateFx(dt);
+ }
+ starfield.position.copy(camera.position);
+ renderer.render(scene,camera);
+}
+init3d();
+buildSystem(G.sys);
+camera.position.set(6,2,22);
+camera.lookAt(0,0,0);
+initMapClicks();
+tick();
+</script>
+</body>
+</html>
